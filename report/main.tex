@@ -1,0 +1,279 @@
+% ============================================================
+%  深圳大学实验报告模板（SZU Experiment Report Template）
+%  Adapted for Project 2: Classifier visualization
+% ============================================================
+
+\documentclass[a4paper,12pt]{article}
+
+% ----------------------------
+% 中文与字体支持
+% ----------------------------
+\usepackage{fontspec}
+\usepackage{xeCJK}
+\IfFontExistsTF{Noto Serif CJK SC}{
+  \setCJKmainfont{Noto Serif CJK SC}
+}{
+  \setCJKmainfont{SimSun}
+}
+
+% ----------------------------
+% 页面设置与常用宏包
+% ----------------------------
+\usepackage{geometry}
+\geometry{left=1in, right=1in, top=1in, bottom=1in}
+
+\usepackage{longtable}
+\usepackage{graphicx}
+\usepackage{fancyhdr}
+\usepackage{tikz}
+\usetikzlibrary{calc}
+\usepackage{verbatim}
+\usepackage{float}
+\usepackage{subcaption}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{xcolor}
+\usepackage{caption}
+\usepackage[hidelinks]{hyperref}
+
+\captionsetup{font=small,labelfont=bf}
+\setlength{\parskip}{0pt}
+\setlength{\textfloatsep}{5pt plus 2pt minus 2pt}
+\setlength{\floatsep}{5pt plus 2pt minus 2pt}
+\setlength{\intextsep}{5pt plus 2pt minus 2pt}
+\newcommand{\mine}[1]{\textcolor{red}{#1}}
+
+% ============================================================
+%                      文档开始
+% ============================================================
+
+\begin{document}
+\sloppy
+
+% ============================================================
+% 封面页
+% ============================================================
+\begin{titlepage}
+    \centering
+    \vspace*{2cm}
+    \Huge{\textbf{深 \ 圳 \ 大 \ 学 \ 实 \ 验  \ 报 \ 告}}\\[1.5cm]
+
+    {\Large\textbf{课程名称}\quad\underline{\makebox[8cm][c]{Python 程序设计}}}\\[0.5cm]
+    {\Large
+    \noindent\makebox[3.2cm][l]{\textbf{项目名称}}
+    \underline{\makebox[8cm][c]{项目 2：分类器可视化}}}\\[0.5cm]
+    {\Large
+    \noindent\makebox[3.2cm][l]{\textbf{学 \quad \quad 院}}
+    \underline{\makebox[8cm][c]{人工智能学院}}}\\[0.5cm]
+    {\Large
+    \noindent\makebox[3.2cm][l]{\textbf{专 \quad \quad 业}}
+    \underline{\makebox[8cm][c]{人工智能}}}\\[0.5cm]
+    {\Large
+    \noindent\makebox[3.2cm][l]{\textbf{指导教师}}
+    \underline{\makebox[8cm][c]{樊超}}}\\[0.5cm]
+    {\Large
+    \noindent\makebox[3.2cm][l]{\textbf{报 \quad 告 \quad 人}}
+    \underline{\makebox[3cm][c]{谢宇}}
+    \hspace{0.5cm}
+    \textbf{学号}
+    \underline{\makebox[3cm][c]{2025681026}}}\\[0.5cm]
+    {\Large
+    \noindent\makebox[3.2cm][l]{\textbf{实验时间}}
+    \underline{\makebox[8cm][c]{2026 年 12 月 6 日}}}\\[0.5cm]
+    {\Large
+    \noindent\makebox[3.2cm][l]{\textbf{提交时间}}
+    \underline{\makebox[8cm][c]{2026 年 12 月 6 日}}}\\[1.5cm]
+
+    \vfill
+    \Large{\textbf{教务处制}}
+\end{titlepage}
+
+\newpage
+
+% ============================================================
+% 正文部分
+% ============================================================
+
+\section{Objectives}
+
+Use Matplotlib to visualize fitted classifiers on the Iris dataset. The report compares logistic regression and a random forest in two dimensions, draws the binary decision plane and probability field in three dimensions, and implements an explained saved-state replay extension. The key evaluation settings are stated explicitly: the 2D models use 105 training flowers and 45 held-out validation flowers; the 3D model is fitted on all 100 non-setosa flowers; the saved-state extension replays 301 stored softmax states without retraining.
+
+\section{Overview}
+
+\begin{enumerate}
+    \item[2D task]: Features are petal length \(x_3\) and petal width \(x_4\) in centimetres. A stratified split gives 105 training rows and 45 validation rows; the scaler is fitted on the training rows only. Logistic regression and a 100-tree random forest are fitted on the same split and the same \(160\times120\) raw-centimetre grid.
+    \item[3D task]: The binary logistic model uses sepal width \(x_2\), petal length \(x_3\), and petal width \(x_4\) (cm) for the 100 non-setosa flowers. Its two classes are versicolor and virginica.
+    \item[Task 4]: The saved states are \((301,2,3)\) weights and \((301,3)\) biases; the inputs are standardized petal length and petal width. The history file contains 301 epochs.
+\end{enumerate}
+
+\section{Implementations}
+
+\subsection{Task 1: 2D regions and probability maps}
+
+Both 2D classifiers are fitted on the standardized 105 training rows. For each grid point, the predicted class is \(\texttt{model.classes\_}[\arg\max \texttt{predict\_proba}]\); this keeps the species order consistent with the model rather than assuming a column order.
+
+\mine{本人实现了 \texttt{plot\_regions}：用离散色板画预测区域，颜色条标注 setosa / versicolor / virginica；观测花使用饱和的物种颜色和白色描边，并加 \texttt{Observed} 图例，使“预测区域”和“观测花”可以区分。}
+\mine{本人实现了 \texttt{plot\_probabilities}：每个物种一个面板，统一使用 0--1 的 viridis 色标，标题和颜色条都写成 \(P(\text{species})\)。}
+两个函数的横纵轴分别为 Petal length \(x_3\) (cm) 与 Petal width \(x_4\) (cm)。
+
+\subsection{Task 2: 3D decision plane}
+
+The binary logistic coefficients are \(w=(-0.6069, 2.7950, 2.4374)\) and \(b=-15.9804\), so \(P(\text{virginica})=0.5\) is
+\[
+-0.6069\,x_2+2.7950\,x_3+2.4374\,x_4-15.9804=0,
+\]
+equivalently \(x_4=-(w_0x_2+w_1x_3+b)/w_2\). Over the data rectangle this plane spans \(x_4\approx-0.86\) to \(4.06\) cm, while the observed petal width is only 1.0--2.5 cm. Plotting it directly makes Matplotlib stretch the \(z\)-axis to about \(-1\)--4 and squash the data.
+
+\mine{本人实现了 \texttt{plot\_boundary\_3d}，并用 Sutherland--Hodgman 多边形裁剪把平面裁到三维坐标盒内，再把 \(z\) 轴固定回花瓣宽度数据范围（含 5\% 边距）。} 三个轴分别为 Sepal width \(x_2\)、Petal length \(x_3\)、Petal width \(x_4\)（cm）；标题写明 \(P(\text{virginica})=0.5\)，图例同时给出 versicolor、virginica 和灰色平面。
+
+\subsection{Task 3: 3D probability field}
+
+The Task 2 model is evaluated on a \(14^3=2744\)-point probe grid. Each probe is coloured by \(P(\text{virginica})\) with viridis, fixed at \texttt{vmin=0, vmax=1}, and a labelled colour bar. The virginica column is found with \texttt{np.where(model.classes\_ == 2)}, not a hard-coded index.
+
+\mine{本人实现了 \texttt{plot\_probability\_3d}：用彩色探针网格代替单一等值面，使概率在三维空间中的连续变化可见；Task 2 的 0.5 平面正好对应这里的 0.5 等值面。} 观测点保留物种颜色和白色描边，叠加在探针云上。
+
+\subsection{Task 4: saved-state replay}
+
+The extension loads \texttt{data/learning\_states.npz} and \texttt{data/learning\_history.csv}. To feed the stored states, it recreates the same split and scaler as \texttt{main.py} (\texttt{test\_size=0.3, stratify=y, random\_state=42}). Each state is rendered by \texttt{draw\_frame}, which applies softmax to the two standardized petal features and takes the argmax.
+
+\mine{本人实现了 \texttt{extension.py} 和 \texttt{tasks.py} 中的 \texttt{draw\_frame}：生成 \texttt{learning\_replay.png}（epoch 0、15、300 三帧加准确率曲线）和 \texttt{learning\_replay.gif}（每 5 个 epoch 一帧，约 61 帧）。} 过程不重新训练，只回放保存的状态；GIF 的所有帧共享一个调色板以避免闪烁。
+
+\section{Results}
+
+\begin{table}[t]
+\centering
+\caption{2D validation results on the 45 held-out flowers.}
+\label{tab:acc}
+\begin{tabular}{lccc}
+\toprule
+Classifier & Validation accuracy & Errors / 45 & Boundary shape \\
+\midrule
+Logistic regression & 91.1\% & 4 & Linear, smooth \\
+Random forest & 95.6\% & 2 & Piecewise constant \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\begin{subfigure}[b]{0.44\linewidth}
+\includegraphics[width=\linewidth]{figures/logistic_regions.png}
+\caption{Logistic regression}
+\end{subfigure}\hfill
+\begin{subfigure}[b]{0.44\linewidth}
+\includegraphics[width=\linewidth]{figures/forest_regions.png}
+\caption{Random forest}
+\end{subfigure}
+\caption{Task 1 decision regions. Pale fills are predictions; saturated dots are observed flowers. Both panels use the same axes and colour convention.}
+\label{fig:regions}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.70\linewidth]{figures/logistic_probabilities.png}\\[1pt]
+\includegraphics[width=0.70\linewidth]{figures/forest_probabilities.png}
+\caption{Task 1 probability maps: logistic regression (top) and random forest (bottom). The three panels share a fixed 0--1 scale; brighter means a higher probability for that species.}
+\label{fig:probabilities}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\begin{subfigure}[b]{0.44\linewidth}
+\includegraphics[width=\linewidth]{figures/boundary_3d.png}
+\caption{\(P(\text{virginica})=0.5\) plane}
+\end{subfigure}\hfill
+\begin{subfigure}[b]{0.44\linewidth}
+\includegraphics[width=\linewidth]{figures/probability_3d.png}
+\caption{3D probability probes}
+\end{subfigure}
+\caption{Task 2 and Task 3 views. The grey plane is the 0.5 boundary; the coloured probes show the same model's \(P(\text{virginica})\).}
+\label{fig:three-d}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.48\linewidth]{figures/learning_replay.png}
+\caption{Task 4 saved-state replay at epochs 0, 15, and 300, plus the 301-state accuracy history.}
+\label{fig:replay}
+\end{figure}
+
+Table~\ref{tab:acc} shows the random forest has the higher validation accuracy (95.6\% vs 91.1\%), but the two models make different kinds of errors. In Figure~\ref{fig:regions}, logistic regression produces two nearly straight boundaries, while the forest produces stepwise boundaries. The forest also predicts setosa in the bottom-right corner (petal length above about 5 cm and petal width below about 0.6 cm), an extrapolation outside the training range rather than a plotting error. Both classifiers' errors concentrate in the versicolor/virginica overlap around petal width 1.5--1.7 cm and petal length 4.5--5.5 cm.
+
+Figure~\ref{fig:probabilities} shows smooth probability transitions for logistic regression and piecewise-constant transitions for the forest. Figure~\ref{fig:three-d} shows that the 0.5 plane separates most versicolor (orange) from virginica (green); points near the plane are the most uncertain. The coloured probes show \(P(\text{virginica})\) rising with petal length and petal width; the 0.5 level of this field is exactly the plane on the left. The 3D views are views of the fitted model's geometry, not a 45-flower validation result.
+
+Figure~\ref{fig:replay} shows the training trajectory: validation accuracy is 26.7\% at epoch 0 (underfitting), 68.9\% at epoch 15, and 91.1\% at epoch 300. The GIF version shows how the regions rotate and move between the 301 saved states.
+
+\section{Discussion}
+
+\textbf{Classifier comparison.} The forest is 2 errors better on the 45-flower validation set, but its decision surface is piecewise constant and extrapolates poorly. Logistic regression is less accurate but its linear geometry is easier to explain. With only 45 validation flowers, one error is 2.2 percentage points, so the 4.5-point gap should not be over-interpreted.
+
+\textbf{Overlap and error.} The main errors occur where versicolor and virginica overlap in petal width. The 3D view makes this visible: those flowers lie near the 0.5 plane. This is a data-overlap limitation, not a plotting bug.
+
+\textbf{3D geometry.} The plane's normal is determined by the three coefficients. Petal length and petal width have positive coefficients, so increasing them pushes the prediction toward virginica; sepal width has a negative coefficient. Because the petal coefficients dominate, the plane is steep in the \(x_4\) direction. Task 3 turns the plane into a probability field, which shows how confidence changes on both sides of the boundary.
+
+\textbf{Replay extension.} The replay reads 301 stored states and never retrains. The static figure chooses epochs 0, 15, and 300; the GIF uses every fifth epoch. It therefore shows training dynamics, not a second model's performance.
+
+\textbf{Limitations.} Iris has only 150 samples and the validation set only 45. The 2D scatter displays all 150 flowers while the accuracy is computed on 45 held-out flowers; the 3D probes are synthetic model inputs; no cross-validation was performed. These distinctions are stated here so that the figures are not misinterpreted.
+
+\section*{个人贡献（红色标注）}
+
+\noindent
+\mine{本人完成了 \texttt{tasks.py} 的四个必需函数（\texttt{plot\_regions}、\texttt{plot\_probabilities}、\texttt{plot\_boundary\_3d}、\texttt{plot\_probability\_3d}）、离散物种色板与图例、三维平面的 Sutherland--Hodgman 裁剪、彩色三维概率探针，以及 \texttt{extension.py} 的 301 个保存状态回放（静态 PNG 与 GIF）。}
+课程提供的 \texttt{main.py}、数据划分、模型拟合流程和 \texttt{data/} 下的保存状态属于课程初始代码。
+
+\newpage
+
+% ============================================================
+% 批阅与成绩评定页
+% ============================================================
+
+\begin{tikzpicture}[remember picture, overlay]
+  \draw[thick]
+    ($(current page.north west)+(2cm,-3cm)$)
+    rectangle
+    ($(current page.south east)+(-2cm,3.5cm)$);
+\end{tikzpicture}
+
+\vspace{1cm}
+
+\noindent \textbf{指导教师批阅意见：}
+\vspace{6cm}
+\hfill
+
+\vspace{1cm}
+
+\noindent \textbf{成绩评定：}
+\vspace{2cm}
+\hfill
+
+\vspace{1cm}
+
+\noindent
+\hfill
+\textbf{指导教师签字：}\quad\quad\quad\quad\quad\\[0.5cm]
+
+\hfill
+\textbf{年}\quad\quad
+\textbf{月}\quad\quad
+\textbf{日}\quad
+
+\vspace{1cm}
+
+\noindent \textbf{备注：}
+
+\begin{tikzpicture}[remember picture, overlay]
+  \node[
+    anchor=north west,
+    inner sep=0pt,
+    text width=\dimexpr\paperwidth-4cm\relax
+  ] at ($(current page.south west)+(2cm,3.1cm)$) {
+    \begin{minipage}{\dimexpr\paperwidth-4cm\relax}
+      \small
+      \noindent
+      \textbf{注：}\;1、报告内的项目或内容设置，可根据实际情况加以调整和补充。\\[0.2cm]
+      \phantom{\textbf{注：}\;}2、教师批改学生实验报告时间应在学生提交实验报告时间后 10 日内。
+    \end{minipage}
+  };
+\end{tikzpicture}
+
+\end{document}
